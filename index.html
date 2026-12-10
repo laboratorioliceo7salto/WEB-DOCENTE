@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventario del Laboratorio — Consulta Docente</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f5f7fa; color: #222; }
+    h1 { margin-bottom: 12px; }
+    .controles { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+    input, select { padding: 8px 10px; font-size: 14px; border: 1px solid #bbb; border-radius: 4px; background: #fff; }
+    input { min-width: 240px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; vertical-align: middle; }
+    th { background: #1f3a52; color: #fff; position: sticky; top: 0; }
+    tr:nth-child(even) { background: #f9fbfd; }
+    .img-thumb { width: 72px; height: 54px; object-fit: cover; border-radius: 4px; cursor: pointer; border: 1px solid #ccc; }
+    .sin-img { color: #777; font-size: 12px; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); justify-content: center; align-items: center; z-index: 99; }
+    .modal img { max-width: 90vw; max-height: 85vh; border-radius: 6px; background: #fff; padding: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Inventario del Laboratorio</h1>
+
+  <div class="controles">
+    <input type="search" id="buscador" placeholder="Buscar por nombre o descripción..." />
+    <select id="filtroAsignatura">
+      <option value="">Todas las asignaturas</option>
+    </select>
+    <select id="filtroTipo">
+      <option value="">Todos los tipos</option>
+    </select>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Nombre</th>
+        <th>Descripción</th>
+        <th>Tipo de material</th>
+        <th>Asignatura</th>
+        <th>Cantidad disponible</th>
+        <th>Estado</th>
+        <th>Imagen</th>
+      </tr>
+    </thead>
+    <tbody id="cuerpoTabla">
+      <tr><td colspan="7">Cargando inventario...</td></tr>
+    </tbody>
+  </table>
+
+  <div class="modal" id="modalImg" onclick="this.style.display='none'">
+    <img id="modalImgSrc" src="" alt="Vista ampliada" />
+  </div>
+
+  <script>
+    const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSlrk4Yh-nDBkkc_J9Fj_0qilrXP1LKxyZdUDtgt1RkTF3P8jMGNkTo3UD49QMykrUQ8eoLn8SC0jpn/pub?gid=1722036675&single=true&output=csv";
+    let datos = [];
+
+    function parseCSV(texto) {
+      const filas = [];
+      let fila = [], valor = "", entreComillas = false;
+      for (let i = 0; i < texto.length; i++) {
+        const ch = texto[i], sig = texto[i + 1];
+        if (ch === '"' && entreComillas && sig === '"') { valor += '"'; i++; }
+        else if (ch === '"') { entreComillas = !entreComillas; }
+        else if (ch === ',' && !entreComillas) { fila.push(valor.trim()); valor = ""; }
+        else if ((ch === '\n' || ch === '\r') && !entreComillas) {
+          if (ch === '\r' && sig === '\n') i++;
+          fila.push(valor.trim());
+          if (fila.some(c => c !== "")) filas.push(fila);
+          fila = []; valor = "";
+        } else { valor += ch; }
+      }
+      if (valor.length || fila.length) { fila.push(valor.trim()); filas.push(fila); }
+      return filas;
+    }
+
+    function ampliarImagen(src) {
+      document.getElementById("modalImgSrc").src = src;
+      document.getElementById("modalImg").style.display = "flex";
+    }
+
+    function llenarFiltros() {
+      const asigSel = document.getElementById("filtroAsignatura");
+      const tipoSel = document.getElementById("filtroTipo");
+      const asignaturas = [...new Set(datos.map(d => d.asignatura).filter(Boolean))].sort();
+      const tipos = [...new Set(datos.map(d => d.tipo).filter(Boolean))].sort();
+      asignaturas.forEach(a => { const op = document.createElement("option"); op.value = a; op.textContent = a; asigSel.appendChild(op); });
+      tipos.forEach(t => { const op = document.createElement("option"); op.value = t; op.textContent = t; tipoSel.appendChild(op); });
+    }
+
+    function renderizar() {
+      const q = document.getElementById("buscador").value.toLowerCase();
+      const asig = document.getElementById("filtroAsignatura").value;
+      const tipo = document.getElementById("filtroTipo").value;
+      const tbody = document.getElementById("cuerpoTabla");
+
+      const filtrados = datos.filter(item => {
+        const coincideTexto = !q || item.nombre.toLowerCase().includes(q) || item.descripcion.toLowerCase().includes(q);
+        const coincideAsig = !asig || item.asignatura === asig;
+        const coincideTipo = !tipo || item.tipo === tipo;
+        return coincideTexto && coincideAsig && coincideTipo;
+      });
+
+      if (!filtrados.length) {
+        tbody.innerHTML = '<tr><td colspan="7">No hay materiales que coincidan con el filtro.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtrados.map(item => {
+        const cant = item.cantidad === "" ? "0" : item.cantidad;
+        const imgHtml = item.imagen
+          ? `<img class="img-thumb" src="${item.imagen}" alt="${item.nombre}" onclick="ampliarImagen('${item.imagen}')" onerror="this.outerHTML='<span class=sin-img>Sin foto</span>'" />`
+          : '<span class="sin-img">Sin foto</span>';
+        return `
+          <tr>
+            <td><strong>${item.nombre}</strong></td>
+            <td>${item.descripcion}</td>
+            <td>${item.tipo}</td>
+            <td>${item.asignatura}</td>
+            <td>${cant}</td>
+            <td>${item.estado}</td>
+            <td>${imgHtml}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    fetch(CSV_URL)
+      .then(res => res.text())
+      .then(texto => {
+        const filas = parseCSV(texto).slice(1);
+        datos = filas.map(c => ({
+          nombre: c[0] || "",
+          descripcion: c[1] || "",
+          tipo: c[2] || "",
+          asignatura: c[3] || "",
+          cantidad: c[4] || "",
+          estado: c[5] || "",
+          imagen: c[6] || ""
+        })).filter(d => d.nombre !== "");
+        llenarFiltros();
+        renderizar();
+      })
+      .catch(() => {
+        document.getElementById("cuerpoTabla").innerHTML = '<tr><td colspan="7">Error al cargar el CSV. Revisá el enlace publicado.</td></tr>';
+      });
+
+    document.getElementById("buscador").addEventListener("input", renderizar);
+    document.getElementById("filtroAsignatura").addEventListener("change", renderizar);
+    document.getElementById("filtroTipo").addEventListener("change", renderizar);
+  </script>
+</body>
+</html>
