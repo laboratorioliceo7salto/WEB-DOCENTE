@@ -14,10 +14,60 @@
     th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; vertical-align: middle; }
     th { background: #1f3a52; color: #fff; position: sticky; top: 0; }
     tr:nth-child(even) { background: #f9fbfd; }
-    .img-thumb { width: 150px; height: 112px; object-fit: contain; background: #fff; border-radius: 4px; cursor: pointer; border: 1px solid #ccc; }
+    .img-thumb {
+      width: 180px;
+      height: 135px;
+      object-fit: contain;
+      background: #fff;
+      border-radius: 4px;
+      cursor: zoom-in;
+      border: 1px solid #ccc;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .img-thumb:hover {
+      transform: scale(1.03);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+    }
     .sin-img { color: #777; font-size: 12px; }
-    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); justify-content: center; align-items: center; z-index: 99; }
-    .modal img { max-width: 90vw; max-height: 85vh; border-radius: 6px; background: #fff; padding: 6px; }
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.82);
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      gap: 10px;
+      padding: 20px;
+      z-index: 99;
+    }
+    .modal.abierto { display: flex; }
+    .modal img {
+      max-width: 92vw;
+      max-height: 78vh;
+      object-fit: contain;
+      border-radius: 6px;
+      background: #fff;
+      padding: 8px;
+      cursor: zoom-out;
+    }
+    .modal-titulo {
+      color: #fff;
+      font-size: 16px;
+      font-weight: bold;
+      text-align: center;
+      max-width: 90vw;
+    }
+    .modal-cerrar {
+      background: #fff;
+      color: #222;
+      border: none;
+      border-radius: 4px;
+      padding: 6px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      font-weight: bold;
+    }
   </style>
 </head>
 <body>
@@ -50,8 +100,10 @@
     </tbody>
   </table>
 
-  <div class="modal" id="modalImg" onclick="this.style.display='none'">
-    <img id="modalImgSrc" src="" alt="Vista ampliada" />
+  <div class="modal" id="modalImg" onclick="cerrarModal(event)">
+    <div class="modal-titulo" id="modalTitulo"></div>
+    <img id="modalImgSrc" src="" alt="Vista ampliada" onclick="cerrarImagen()" />
+    <button class="modal-cerrar" type="button" onclick="cerrarImagen()">Cerrar (Esc)</button>
   </div>
 
   <script>
@@ -77,10 +129,29 @@
       return filas;
     }
 
-    function ampliarImagen(src) {
+    function ampliarImagen(src, titulo) {
       document.getElementById("modalImgSrc").src = src;
-      document.getElementById("modalImg").style.display = "flex";
+      document.getElementById("modalTitulo").textContent = titulo || "";
+      document.getElementById("modalImg").classList.add("abierto");
     }
+
+    function cerrarImagen() {
+      const modal = document.getElementById("modalImg");
+      modal.classList.remove("abierto");
+      document.getElementById("modalImgSrc").src = "";
+    }
+
+    function cerrarModal(evento) {
+      if (evento.target.id === "modalImg") {
+        cerrarImagen();
+      }
+    }
+
+    document.addEventListener("keydown", function (evento) {
+      if (evento.key === "Escape") {
+        cerrarImagen();
+      }
+    });
 
     function llenarFiltros() {
       const asigSel = document.getElementById("filtroAsignatura");
@@ -111,8 +182,9 @@
 
       tbody.innerHTML = filtrados.map(item => {
         const cant = item.cantidad === "" ? "0" : item.cantidad;
+        const nombreEscapado = item.nombre.replace(/'/g, "\\'").replace(/"/g, "&quot;");
         const imgHtml = item.imagen
-          ? `<img class="img-thumb" src="${item.imagen}" alt="${item.nombre}" onclick="ampliarImagen('${item.imagen}')" onerror="this.outerHTML='<span class=sin-img>Sin foto</span>'" />`
+          ? `<img class="img-thumb" src="${item.imagen}" alt="${nombreEscapado}" onclick="ampliarImagen('${item.imagen}', '${nombreEscapado}')" onerror="this.outerHTML='<span class=sin-img>Sin foto</span>'" />`
           : '<span class="sin-img">Sin foto</span>';
         return `
           <tr>
