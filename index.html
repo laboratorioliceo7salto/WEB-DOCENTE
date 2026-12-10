@@ -14,9 +14,11 @@
     th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; vertical-align: middle; }
     th { background: #1f3a52; color: #fff; position: sticky; top: 0; }
     tr:nth-child(even) { background: #f9fbfd; }
+    .col-desc { max-width: 340px; line-height: 1.35; }
+    .col-img { width: 275px; text-align: center; }
     .img-thumb {
-      width: 180px;
-      height: 135px;
+      width: 260px;
+      height: 195px;
       object-fit: contain;
       background: #fff;
       border-radius: 4px;
@@ -25,7 +27,7 @@
       transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
     .img-thumb:hover {
-      transform: scale(1.03);
+      transform: scale(1.02);
       box-shadow: 0 3px 10px rgba(0,0,0,0.15);
     }
     .sin-img { color: #777; font-size: 12px; }
@@ -87,12 +89,12 @@
     <thead>
       <tr>
         <th>Nombre</th>
-        <th>Descripción</th>
+        <th class="col-desc">Descripción</th>
         <th>Tipo de material</th>
         <th>Asignatura</th>
         <th>Cantidad disponible</th>
         <th>Estado</th>
-        <th>Imagen</th>
+        <th class="col-img">Imagen</th>
       </tr>
     </thead>
     <tbody id="cuerpoTabla">
@@ -189,12 +191,12 @@
         return `
           <tr>
             <td><strong>${item.nombre}</strong></td>
-            <td>${item.descripcion}</td>
+            <td class="col-desc">${item.descripcion}</td>
             <td>${item.tipo}</td>
             <td>${item.asignatura}</td>
             <td>${cant}</td>
             <td>${item.estado}</td>
-            <td>${imgHtml}</td>
+            <td class="col-img">${imgHtml}</td>
           </tr>
         `;
       }).join("");
