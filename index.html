@@ -9,7 +9,7 @@
     h1 { margin-bottom: 12px; }
     .controles { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
     input, select { padding: 8px 10px; font-size: 14px; border: 1px solid #bbb; border-radius: 4px; background: #fff; }
-    input { min-width: 240px; }
+    input { min-width: 280px; }
     table { width: 100%; border-collapse: collapse; background: #fff; }
     th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; vertical-align: middle; }
     th { background: #1f3a52; color: #fff; position: sticky; top: 0; }
@@ -76,7 +76,7 @@
   <h1>Inventario del Laboratorio</h1>
 
   <div class="controles">
-    <input type="search" id="buscador" placeholder="Buscar por nombre o descripción..." />
+    <input type="search" id="buscador" placeholder="Buscar por nombre o descripción (en todo el inventario)..." />
     <select id="filtroAsignatura">
       <option value="">Todas las asignaturas</option>
     </select>
@@ -111,6 +111,16 @@
   <script>
     const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSlrk4Yh-nDBkkc_J9Fj_0qilrXP1LKxyZdUDtgt1RkTF3P8jMGNkTo3UD49QMykrUQ8eoLn8SC0jpn/pub?gid=1722036675&single=true&output=csv";
     let datos = [];
+
+    function normalizarTexto(texto = "") {
+      return texto
+        .toString()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
 
     function parseCSV(texto) {
       const filas = [];
@@ -165,17 +175,34 @@
     }
 
     function renderizar() {
-      const q = document.getElementById("buscador").value.toLowerCase();
-      const asig = document.getElementById("filtroAsignatura").value;
-      const tipo = document.getElementById("filtroTipo").value;
+      const consultaNormalizada = normalizarTexto(document.getElementById("buscador").value);
+      const asigSel = document.getElementById("filtroAsignatura");
+      const tipoSel = document.getElementById("filtroTipo");
       const tbody = document.getElementById("cuerpoTabla");
 
-      const filtrados = datos.filter(item => {
-        const coincideTexto = !q || item.nombre.toLowerCase().includes(q) || item.descripcion.toLowerCase().includes(q);
-        const coincideAsig = !asig || item.asignatura === asig;
-        const coincideTipo = !tipo || item.tipo === tipo;
-        return coincideTexto && coincideAsig && coincideTipo;
-      });
+      let filtrados;
+
+      if (consultaNormalizada.length > 0) {
+        // Búsqueda amplia en todo el inventario sin límites de asignatura ni tipo
+        asigSel.value = "";
+        tipoSel.value = "";
+        const palabras = consultaNormalizada.split(" ");
+
+        filtrados = datos.filter(item => {
+          const textoItem = normalizarTexto(`${item.nombre} ${item.descripcion}`);
+          return palabras.every(palabra => textoItem.includes(palabra));
+        });
+      } else {
+        // Sin texto en el buscador, aplican los filtros de asignatura y tipo
+        const asig = asigSel.value;
+        const tipo = tipoSel.value;
+
+        filtrados = datos.filter(item => {
+          const coincideAsig = !asig || item.asignatura === asig;
+          const coincideTipo = !tipo || item.tipo === tipo;
+          return coincideAsig && coincideTipo;
+        });
+      }
 
       if (!filtrados.length) {
         tbody.innerHTML = '<tr><td colspan="7">No hay materiales que coincidan con el filtro.</td></tr>';
@@ -223,8 +250,14 @@
       });
 
     document.getElementById("buscador").addEventListener("input", renderizar);
-    document.getElementById("filtroAsignatura").addEventListener("change", renderizar);
-    document.getElementById("filtroTipo").addEventListener("change", renderizar);
+    document.getElementById("filtroAsignatura").addEventListener("change", () => {
+      document.getElementById("buscador").value = "";
+      renderizar();
+    });
+    document.getElementById("filtroTipo").addEventListener("change", () => {
+      document.getElementById("buscador").value = "";
+      renderizar();
+    });
   </script>
 </body>
 </html>
