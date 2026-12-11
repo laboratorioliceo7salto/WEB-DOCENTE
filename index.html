@@ -6,7 +6,19 @@
   <title>Inventario del Laboratorio — Consulta Docente</title>
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; background: #f5f7fa; color: #222; }
-    h1 { margin-bottom: 12px; }
+    .encabezado { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .encabezado h1 { margin: 0; }
+    .btn-interno {
+      background: #2c3e50;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 8px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn-interno.activo { background: #1e7e34; }
     .controles { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
     input, select { padding: 8px 10px; font-size: 14px; border: 1px solid #bbb; border-radius: 4px; background: #fff; }
     input { min-width: 280px; }
@@ -16,6 +28,9 @@
     tr:nth-child(even) { background: #f9fbfd; }
     .col-desc { max-width: 340px; line-height: 1.35; }
     .col-img { width: 275px; text-align: center; }
+    .col-interna { background: #fff8e6; font-weight: bold; color: #5c3c00; }
+    th.col-interna { background: #7a5200; color: #fff; }
+    .oculto { display: none; }
     .img-thumb {
       width: 260px;
       height: 195px;
@@ -70,10 +85,33 @@
       cursor: pointer;
       font-weight: bold;
     }
+    .caja-clave {
+      background: #fff;
+      padding: 22px;
+      border-radius: 8px;
+      max-width: 360px;
+      width: 100%;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.3);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .caja-clave h2 { margin: 0; font-size: 18px; color: #1f3a52; }
+    .caja-clave p { margin: 0; font-size: 13px; color: #555; }
+    .caja-clave input { min-width: 0; width: 100%; box-sizing: border-box; }
+    .acciones-clave { display: flex; justify-content: flex-end; gap: 8px; }
+    .btn-sec { background: #e0e4e8; color: #222; border: none; border-radius: 4px; padding: 7px 12px; cursor: pointer; }
+    .btn-pri { background: #1f3a52; color: #fff; border: none; border-radius: 4px; padding: 7px 14px; cursor: pointer; font-weight: bold; }
+    .error-clave { color: #b00020; font-size: 13px; min-height: 18px; }
   </style>
 </head>
 <body>
-  <h1>Inventario del Laboratorio</h1>
+  <div class="encabezado">
+    <h1>Inventario del Laboratorio</h1>
+    <button type="button" id="btnModoInterno" class="btn-interno" onclick="abrirModalClave()">
+      Uso interno de ayudantes
+    </button>
+  </div>
 
   <div class="controles">
     <input type="search" id="buscador" placeholder="Buscar por nombre o descripción (en todo el inventario)..." />
@@ -94,6 +132,8 @@
         <th>Asignatura</th>
         <th>Cantidad disponible</th>
         <th>Estado</th>
+        <th id="thLugar" class="col-interna oculto">Lugar / Mueble</th>
+        <th id="thEstante" class="col-interna oculto">Estante / Puerta</th>
         <th class="col-img">Imagen</th>
       </tr>
     </thead>
@@ -102,15 +142,34 @@
     </tbody>
   </table>
 
+  <!-- Modal ampliación de imagen -->
   <div class="modal" id="modalImg" onclick="cerrarModal(event)">
     <div class="modal-titulo" id="modalTitulo"></div>
     <img id="modalImgSrc" src="" alt="Vista ampliada" onclick="cerrarImagen()" />
     <button class="modal-cerrar" type="button" onclick="cerrarImagen()">Cerrar (Esc)</button>
   </div>
 
+  <!-- Modal acceso interno de ayudantes -->
+  <div class="modal" id="modalClave" onclick="cerrarModalClave(event)">
+    <div class="caja-clave">
+      <h2>Uso interno de ayudantes</h2>
+      <p>Ingresa la clave del laboratorio para habilitar la ubicación en muebles y estantes.</p>
+      <input type="password" id="inputClave" placeholder="Clave de acceso..." onkeydown="if(event.key==='Enter') validarClave()" />
+      <div class="error-clave" id="msgErrorClave"></div>
+      <div class="acciones-clave">
+        <button type="button" class="btn-sec" onclick="cerrarModalClave()">Cancelar</button>
+        <button type="button" class="btn-pri" id="btnEntrarClave" onclick="validarClave()">Habilitar</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSlrk4Yh-nDBkkc_J9Fj_0qilrXP1LKxyZdUDtgt1RkTF3P8jMGNkTo3UD49QMykrUQ8eoLn8SC0jpn/pub?gid=1722036675&single=true&output=csv";
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwSbIYZKrcK2jAi9wnqoW0M6Y_0-eQacEwsOqtPY_kaVCb-LwWJ-m8k4LgZpden9JtOHg/exec";
+
     let datos = [];
+    let ubicacionesInternas = {};
+    let modoAyudanteActivo = false;
 
     function normalizarTexto(texto = "") {
       return texto
@@ -141,6 +200,67 @@
       return filas;
     }
 
+    function abrirModalClave() {
+      if (modoAyudanteActivo) {
+        modoAyudanteActivo = false;
+        ubicacionesInternas = {};
+        document.getElementById("thLugar").classList.add("oculto");
+        document.getElementById("thEstante").classList.add("oculto");
+        const btn = document.getElementById("btnModoInterno");
+        btn.textContent = "Uso interno de ayudantes";
+        btn.classList.remove("activo");
+        renderizar();
+        return;
+      }
+      document.getElementById("msgErrorClave").textContent = "";
+      document.getElementById("inputClave").value = "";
+      document.getElementById("modalClave").classList.add("abierto");
+      setTimeout(() => document.getElementById("inputClave").focus(), 50);
+    }
+
+    function cerrarModalClave(evento) {
+      if (!evento || evento.target.id === "modalClave") {
+        document.getElementById("modalClave").classList.remove("abierto");
+      }
+    }
+
+    function validarClave() {
+      const clave = document.getElementById("inputClave").value.trim();
+      const msg = document.getElementById("msgErrorClave");
+      const btnEntrar = document.getElementById("btnEntrarClave");
+
+      if (!clave) {
+        msg.textContent = "Escribe la clave.";
+        return;
+      }
+
+      msg.textContent = "Verificando...";
+      btnEntrar.disabled = true;
+
+      fetch(`${APPS_SCRIPT_URL}?clave=${encodeURIComponent(clave)}`)
+        .then(res => res.json())
+        .then(resp => {
+          btnEntrar.disabled = false;
+          if (!resp.ok) {
+            msg.textContent = resp.error || "Clave incorrecta.";
+            return;
+          }
+          ubicacionesInternas = resp.ubicaciones || {};
+          modoAyudanteActivo = true;
+          document.getElementById("thLugar").classList.remove("oculto");
+          document.getElementById("thEstante").classList.remove("oculto");
+          const btn = document.getElementById("btnModoInterno");
+          btn.textContent = "Ocultar vista de ayudantes";
+          btn.classList.add("activo");
+          cerrarModalClave();
+          renderizar();
+        })
+        .catch(() => {
+          btnEntrar.disabled = false;
+          msg.textContent = "No se pudo conectar con el servidor.";
+        });
+    }
+
     function ampliarImagen(src, titulo) {
       document.getElementById("modalImgSrc").src = src;
       document.getElementById("modalTitulo").textContent = titulo || "";
@@ -162,6 +282,7 @@
     document.addEventListener("keydown", function (evento) {
       if (evento.key === "Escape") {
         cerrarImagen();
+        cerrarModalClave();
       }
     });
 
@@ -179,11 +300,11 @@
       const asigSel = document.getElementById("filtroAsignatura");
       const tipoSel = document.getElementById("filtroTipo");
       const tbody = document.getElementById("cuerpoTabla");
+      const totalCols = modoAyudanteActivo ? 9 : 7;
 
       let filtrados;
 
       if (consultaNormalizada.length > 0) {
-        // Búsqueda amplia en todo el inventario sin límites de asignatura ni tipo
         asigSel.value = "";
         tipoSel.value = "";
         const palabras = consultaNormalizada.split(" ");
@@ -193,7 +314,6 @@
           return palabras.every(palabra => textoItem.includes(palabra));
         });
       } else {
-        // Sin texto en el buscador, aplican los filtros de asignatura y tipo
         const asig = asigSel.value;
         const tipo = tipoSel.value;
 
@@ -205,7 +325,7 @@
       }
 
       if (!filtrados.length) {
-        tbody.innerHTML = '<tr><td colspan="7">No hay materiales que coincidan con el filtro.</td></tr>';
+        tbody.innerHTML = `<tr><td colspan="${totalCols}">No hay materiales que coincidan con el filtro.</td></tr>`;
         return;
       }
 
@@ -215,6 +335,12 @@
         const imgHtml = item.imagen
           ? `<img class="img-thumb" src="${item.imagen}" alt="${nombreEscapado}" onclick="ampliarImagen('${item.imagen}', '${nombreEscapado}')" onerror="this.outerHTML='<span class=sin-img>Sin foto</span>'" />`
           : '<span class="sin-img">Sin foto</span>';
+
+        const ub = ubicacionesInternas[item.nombre] || { lugar: "—", estante: "—" };
+        const colsInternas = modoAyudanteActivo
+          ? `<td class="col-interna">${ub.lugar}</td><td class="col-interna">${ub.estante}</td>`
+          : "";
+
         return `
           <tr>
             <td><strong>${item.nombre}</strong></td>
@@ -223,6 +349,7 @@
             <td>${item.asignatura}</td>
             <td>${cant}</td>
             <td>${item.estado}</td>
+            ${colsInternas}
             <td class="col-img">${imgHtml}</td>
           </tr>
         `;
