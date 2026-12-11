@@ -7,7 +7,7 @@
   <style>
     body { font-family: Arial, sans-serif; margin: 20px; background: #f5f7fa; color: #222; }
     .encabezado { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
-    .encabezado h1 { margin: 0; }
+    .encabezado h1 { margin: 0; font-size: 26px; }
     .btn-interno {
       background: #2c3e50;
       color: #fff;
@@ -21,7 +21,8 @@
     .btn-interno.activo { background: #1e7e34; }
     .controles { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
     input, select { padding: 8px 10px; font-size: 14px; border: 1px solid #bbb; border-radius: 4px; background: #fff; }
-    input { min-width: 280px; }
+    input { flex: 1 1 280px; min-width: 200px; }
+    select { flex: 0 1 220px; }
     table { width: 100%; border-collapse: collapse; background: #fff; }
     th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; vertical-align: middle; }
     th { background: #1f3a52; color: #fff; position: sticky; top: 0; }
@@ -34,6 +35,7 @@
     .img-thumb {
       width: 260px;
       height: 195px;
+      max-width: 100%;
       object-fit: contain;
       background: #fff;
       border-radius: 4px;
@@ -98,11 +100,75 @@
     }
     .caja-clave h2 { margin: 0; font-size: 18px; color: #1f3a52; }
     .caja-clave p { margin: 0; font-size: 13px; color: #555; }
-    .caja-clave input { min-width: 0; width: 100%; box-sizing: border-box; }
+    .caja-clave input { min-width: 0; width: 100%; box-sizing: border-box; flex: none; }
     .acciones-clave { display: flex; justify-content: flex-end; gap: 8px; }
     .btn-sec { background: #e0e4e8; color: #222; border: none; border-radius: 4px; padding: 7px 12px; cursor: pointer; }
     .btn-pri { background: #1f3a52; color: #fff; border: none; border-radius: 4px; padding: 7px 14px; cursor: pointer; font-weight: bold; }
     .error-clave { color: #b00020; font-size: 13px; min-height: 18px; }
+
+    /* Vista móvil: 3 celdas arriba y 3 celdas abajo por ítem */
+    @media (max-width: 680px) {
+      body { margin: 12px; }
+      .encabezado h1 { font-size: 21px; }
+      .btn-interno { width: 100%; text-align: center; }
+      .controles { flex-direction: column; gap: 8px; }
+      input, select { width: 100%; flex: none; box-sizing: border-box; font-size: 16px; }
+
+      table, thead, tbody { display: block; width: 100%; box-sizing: border-box; }
+      thead { display: none; }
+
+      tr {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        margin-bottom: 14px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #fff !important;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+        overflow: hidden;
+      }
+
+      td {
+        border: none;
+        border-right: 1px solid #eef2f6;
+        border-bottom: 1px solid #eef2f6;
+        padding: 8px;
+        font-size: 12.5px;
+        line-height: 1.25;
+        text-align: left;
+        word-break: break-word;
+      }
+
+      /* Cada 3 celdas cierra una fila de 3 sin borde derecho */
+      td:nth-child(3n) {
+        border-right: none;
+      }
+
+      td::before {
+        content: attr(data-label);
+        display: block;
+        font-size: 10px;
+        font-weight: bold;
+        text-transform: uppercase;
+        color: #1f3a52;
+        margin-bottom: 3px;
+      }
+
+      .col-desc { max-width: none; }
+
+      .col-img {
+        grid-column: 1 / -1;
+        border-right: none;
+        border-bottom: none;
+        text-align: center;
+        padding: 10px;
+      }
+      .col-img::before { display: none; }
+      .img-thumb { width: 100%; max-width: 260px; height: 150px; }
+
+      td.col-interna { background: #fff8e6 !important; }
+      td.col-interna::before { color: #7a5200; }
+    }
   </style>
 </head>
 <body>
@@ -142,14 +208,12 @@
     </tbody>
   </table>
 
-  <!-- Modal ampliación de imagen -->
   <div class="modal" id="modalImg" onclick="cerrarModal(event)">
     <div class="modal-titulo" id="modalTitulo"></div>
     <img id="modalImgSrc" src="" alt="Vista ampliada" onclick="cerrarImagen()" />
     <button class="modal-cerrar" type="button" onclick="cerrarImagen()">Cerrar (Esc)</button>
   </div>
 
-  <!-- Modal acceso interno de ayudantes -->
   <div class="modal" id="modalClave" onclick="cerrarModalClave(event)">
     <div class="caja-clave">
       <h2>Uso interno de ayudantes</h2>
@@ -338,19 +402,19 @@
 
         const ub = ubicacionesInternas[item.nombre] || { lugar: "—", estante: "—" };
         const colsInternas = modoAyudanteActivo
-          ? `<td class="col-interna">${ub.lugar}</td><td class="col-interna">${ub.estante}</td>`
+          ? `<td class="col-interna" data-label="Lugar / Mueble">${ub.lugar}</td><td class="col-interna" data-label="Estante / Puerta">${ub.estante}</td>`
           : "";
 
         return `
           <tr>
-            <td><strong>${item.nombre}</strong></td>
-            <td class="col-desc">${item.descripcion}</td>
-            <td>${item.tipo}</td>
-            <td>${item.asignatura}</td>
-            <td>${cant}</td>
-            <td>${item.estado}</td>
+            <td data-label="Nombre"><strong>${item.nombre}</strong></td>
+            <td class="col-desc" data-label="Descripción">${item.descripcion}</td>
+            <td data-label="Tipo de material">${item.tipo}</td>
+            <td data-label="Asignatura">${item.asignatura}</td>
+            <td data-label="Cantidad disponible">${cant}</td>
+            <td data-label="Estado">${item.estado}</td>
             ${colsInternas}
-            <td class="col-img">${imgHtml}</td>
+            <td class="col-img" data-label="Imagen">${imgHtml}</td>
           </tr>
         `;
       }).join("");
