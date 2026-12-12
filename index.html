@@ -25,12 +25,14 @@
     select { flex: 0 1 220px; }
     table { width: 100%; border-collapse: collapse; background: #fff; }
     th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; vertical-align: middle; }
-    th { background: #1f3a52; color: #fff; position: sticky; top: 0; }
+    th { background: #1f3a52; color: #fff; position: sticky; top: 0; z-index: 2; }
     tr:nth-child(even) { background: #f9fbfd; }
     .col-desc { max-width: 340px; line-height: 1.35; }
     .col-img { width: 275px; text-align: center; }
-    .col-interna { background: #fff8e6; font-weight: bold; color: #5c3c00; }
-    th.col-interna { background: #7a5200; color: #fff; }
+    .col-interna { background: #eef7f2; font-weight: bold; color: #164a32; font-size: 13px; }
+    th.col-interna { background: #1b6b4f; color: #fff; }
+    .col-baja-alerta { background: #e8f1fb; color: #103b6b; }
+    .detalle-mov { display: block; font-size: 11px; font-weight: normal; color: #3b594b; margin-top: 2px; }
     .oculto { display: none; }
     .img-thumb {
       width: 260px;
@@ -166,8 +168,10 @@
       .col-img::before { display: none; }
       .img-thumb { width: 100%; max-width: 260px; height: 150px; }
 
-      td.col-interna { background: #fff8e6 !important; }
-      td.col-interna::before { color: #7a5200; }
+      td.col-interna { background: #eef7f2 !important; }
+      td.col-interna::before { color: #1b6b4f; }
+      td.col-baja-alerta { background: #e8f1fb !important; }
+      td.col-baja-alerta::before { color: #103b6b; }
     }
   </style>
 </head>
@@ -200,6 +204,9 @@
         <th>Estado</th>
         <th id="thLugar" class="col-interna oculto">Lugar / Mueble</th>
         <th id="thEstante" class="col-interna oculto">Estante / Puerta</th>
+        <th id="thIngreso" class="col-interna oculto">Fecha de ingreso</th>
+        <th id="thBaja" class="col-interna oculto">Fecha de baja</th>
+        <th id="thMotivoBaja" class="col-interna oculto">Motivo de baja</th>
         <th class="col-img">Imagen</th>
       </tr>
     </thead>
@@ -217,7 +224,7 @@
   <div class="modal" id="modalClave" onclick="cerrarModalClave(event)">
     <div class="caja-clave">
       <h2>Uso interno de ayudantes</h2>
-      <p>Ingresa la clave del laboratorio para habilitar la ubicación en muebles y estantes.</p>
+      <p>Ingresa la clave del laboratorio para habilitar ubicación, fechas de ingreso y bajas.</p>
       <input type="password" id="inputClave" placeholder="Clave de acceso..." onkeydown="if(event.key==='Enter') validarClave()" />
       <div class="error-clave" id="msgErrorClave"></div>
       <div class="acciones-clave">
@@ -235,6 +242,8 @@
     let ubicacionesInternas = {};
     let modoAyudanteActivo = false;
 
+    const COLUMNAS_INTERNAS_TH = ["thLugar", "thEstante", "thIngreso", "thBaja", "thMotivoBaja"];
+
     function normalizarTexto(texto = "") {
       return texto
         .toString()
@@ -243,6 +252,15 @@
         .replace(/[\u0300-\u036f]/g, "")
         .replace(/\s+/g, " ")
         .trim();
+    }
+
+    function escaparHtml(texto = "") {
+      return texto
+        .toString()
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
     function parseCSV(texto) {
@@ -268,8 +286,7 @@
       if (modoAyudanteActivo) {
         modoAyudanteActivo = false;
         ubicacionesInternas = {};
-        document.getElementById("thLugar").classList.add("oculto");
-        document.getElementById("thEstante").classList.add("oculto");
+        COLUMNAS_INTERNAS_TH.forEach(id => document.getElementById(id).classList.add("oculto"));
         const btn = document.getElementById("btnModoInterno");
         btn.textContent = "Uso interno de ayudantes";
         btn.classList.remove("activo");
@@ -311,8 +328,7 @@
           }
           ubicacionesInternas = resp.ubicaciones || {};
           modoAyudanteActivo = true;
-          document.getElementById("thLugar").classList.remove("oculto");
-          document.getElementById("thEstante").classList.remove("oculto");
+          COLUMNAS_INTERNAS_TH.forEach(id => document.getElementById(id).classList.remove("oculto"));
           const btn = document.getElementById("btnModoInterno");
           btn.textContent = "Ocultar vista de ayudantes";
           btn.classList.add("activo");
@@ -359,12 +375,17 @@
       tipos.forEach(t => { const op = document.createElement("option"); op.value = t; op.textContent = t; tipoSel.appendChild(op); });
     }
 
+    function obtenerDatosInternos(nombre) {
+      if (!nombre) return null;
+      return ubicacionesInternas[nombre] || ubicacionesInternas[normalizarTexto(nombre)] || null;
+    }
+
     function renderizar() {
       const consultaNormalizada = normalizarTexto(document.getElementById("buscador").value);
       const asigSel = document.getElementById("filtroAsignatura");
       const tipoSel = document.getElementById("filtroTipo");
       const tbody = document.getElementById("cuerpoTabla");
-      const totalCols = modoAyudanteActivo ? 9 : 7;
+      const totalCols = modoAyudanteActivo ? 12 : 7;
 
       let filtrados;
 
@@ -400,9 +421,31 @@
           ? `<img class="img-thumb" src="${item.imagen}" alt="${nombreEscapado}" onclick="ampliarImagen('${item.imagen}', '${nombreEscapado}')" onerror="this.outerHTML='<span class=sin-img>Sin foto</span>'" />`
           : '<span class="sin-img">Sin foto</span>';
 
-        const ub = ubicacionesInternas[item.nombre] || { lugar: "—", estante: "—" };
+        const ub = obtenerDatosInternos(item.nombre) || {};
+        const lugar = escaparHtml(ub.lugar || "—");
+        const estante = escaparHtml(ub.estante || "—");
+
+        const fechaIngreso = escaparHtml(ub.fechaEntrada || "—");
+        const detalleIngreso = ub.cantEntrada > 0
+          ? `<span class="detalle-mov">+${escaparHtml(ub.cantEntrada)} u. ingresadas</span>`
+          : "";
+
+        const fechaBaja = escaparHtml(ub.fechaBaja || "—");
+        const detalleBaja = ub.cantBaja > 0
+          ? `<span class="detalle-mov">-${escaparHtml(ub.cantBaja)} u. de baja</span>`
+          : "";
+
+        const motivoTexto = ub.motivoBaja ? escaparHtml(ub.motivoBaja) : "—";
+        const claseAlertaBaja = (ub.motivoBaja || ub.fechaBaja) ? " col-baja-alerta" : "";
+
         const colsInternas = modoAyudanteActivo
-          ? `<td class="col-interna" data-label="Lugar / Mueble">${ub.lugar}</td><td class="col-interna" data-label="Estante / Puerta">${ub.estante}</td>`
+          ? `
+            <td class="col-interna" data-label="Lugar / Mueble">${lugar}</td>
+            <td class="col-interna" data-label="Estante / Puerta">${estante}</td>
+            <td class="col-interna" data-label="Fecha de ingreso">${fechaIngreso}${detalleIngreso}</td>
+            <td class="col-interna${claseAlertaBaja}" data-label="Fecha de baja">${fechaBaja}${detalleBaja}</td>
+            <td class="col-interna${claseAlertaBaja}" data-label="Motivo de baja">${motivoTexto}</td>
+          `
           : "";
 
         return `
